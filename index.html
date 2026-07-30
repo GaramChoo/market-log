@@ -1,4 +1,753 @@
-<form action="https://fantazian.app.n8n.cloud/webhook-test/pdf-upload" method="post" enctype="multipart/form-data">
-  <input type="file" name="file" />
-  <button type="submit">Upload PDF</button>
-</form>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily 시장 로그</title>
+<style>
+  :root {
+    --bg: #0b0e11;
+    --panel: #12161c;
+    --panel-2: #171c24;
+    --line: #262c36;
+    --amber: #f2a900;
+    --up: #e5484d;
+    --down: #3b82f6;
+    --text: #e8e6df;
+    --text-dim: #8b93a1;
+    --mono: 'SF Mono', 'Consolas', 'Menlo', ui-monospace, monospace;
+    --sans: -apple-system, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); margin: 0; padding: 24px 12px; }
+  .app { max-width: 1600px; width: 100%; margin: 0 auto; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; background: #000; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--amber); letter-spacing: 0.5px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--up); display: inline-block; margin-right: 6px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+  .body { padding: 20px 22px 24px; }
+  h1 { font-size: 15px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.2px; }
+  .sub { font-size: 12px; color: var(--text-dim); margin: 0 0 18px; line-height: 1.5; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .panel-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--amber);
+    font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab {
+    font-family: var(--sans); font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 6px 6px 0 0;
+    background: var(--panel-2); color: var(--text-dim); cursor: pointer; border: 1px solid var(--line); border-bottom: none;
+  }
+  .tab.active { background: var(--panel); color: var(--amber); }
+  .tabpage { display: none; }
+  .tabpage.active { display: block; }
+
+  input, select, textarea {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--text);
+    font-family: var(--mono); font-size: 12.5px; padding: 7px 9px;
+  }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--amber); }
+  textarea { font-family: var(--sans); resize: vertical; }
+
+  .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .field label {
+    display: block; font-size: 10.5px; color: var(--text-dim); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .field input, .field select, .field textarea { width: 100%; }
+  .field.wide { grid-column: span 4; }
+  .field .dow { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); margin-top: 3px; }
+
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  button {
+    font-family: var(--sans); font-size: 12.5px; font-weight: 600; border-radius: 6px; border: 1px solid var(--line);
+    padding: 8px 14px; cursor: pointer; background: var(--panel-2); color: var(--text);
+  }
+  button.primary { background: var(--amber); color: #1a1300; border: none; }
+  button.primary:hover { background: #ffb91f; }
+  button.ghost { background: transparent; color: var(--text-dim); }
+  button.small { padding: 5px 10px; font-size: 11.5px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status { font-size: 11.5px; color: var(--text-dim); margin-left: 2px; }
+  .status.err { color: var(--up); }
+  .status.ok { color: var(--amber); }
+
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--text-dim); font-weight: 500; font-size: 10px; text-transform: uppercase; position: sticky; top: 0; background: var(--panel); }
+  td.date-col, th.date-col { text-align: left; font-family: var(--sans); }
+  td.cmt-col, th.cmt-col { text-align: left; font-family: var(--sans); white-space: normal; min-width: 420px; max-width: 640px; color: var(--text-dim); font-size: 11.5px; }
+  tr.month-div td { background: #000; color: var(--amber); font-family: var(--sans); font-weight: 700; font-size: 11px; text-align: left; padding: 8px; }
+  tr.flagged { background: rgba(242,169,0,0.06); }
+  .up-val { color: var(--up); }
+  .down-val { color: var(--down); }
+  .empty-log { text-align: center; color: var(--text-dim); font-size: 12px; padding: 24px 0; }
+  .table-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .del-btn, .edit-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0 4px; font-size: 12px; }
+  .del-btn:hover { color: var(--up); }
+  .edit-btn:hover { color: var(--amber); }
+  .flag-btn { background: none; border: none; cursor: pointer; font-size: 13px; padding: 0 3px; color: var(--text-dim); }
+  .flag-btn.on { color: var(--amber); }
+
+  .chart-controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  svg.chart { width: 100%; height: 220px; display: block; }
+  .chart-axis-text { font-family: var(--mono); font-size: 9.5px; fill: var(--text-dim); }
+  .chart-line { fill: none; stroke: var(--amber); stroke-width: 1.6; }
+  .chart-grid { stroke: var(--line); stroke-width: 1; }
+  .chart-dot { fill: var(--amber); }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .stat-card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .stat-card .label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+  .stat-card .val { font-family: var(--mono); font-size: 15px; font-weight: 700; }
+  .stat-card .sub2 { font-family: var(--mono); font-size: 11px; margin-top: 2px; }
+
+  .mover-list { list-style: none; margin: 0; padding: 0; }
+  .mover-list li {
+    display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px;
+  }
+  .mover-list li:last-child { border-bottom: none; }
+  .mover-date { font-family: var(--mono); color: var(--text-dim); min-width: 70px; }
+  .mover-delta { font-family: var(--mono); font-weight: 700; min-width: 60px; text-align: right; }
+  .mover-cmt { flex: 1; color: var(--text-dim); }
+
+  #importBox { width: 100%; min-height: 90px; }
+  @media (max-width: 640px) {
+    .fields { grid-template-columns: repeat(2, 1fr); }
+    .field.wide { grid-column: span 2; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span><span class="dot"></span>MARKET LOG · <span id="todayLabel"></span></span>
+    <span id="countLabel">0건</span>
+  </div>
+  <div class="body">
+    <h1>Daily 시장 로그</h1>
+    <p class="sub">엑셀 대신 쓰는 시장 변동 기록장입니다. 값은 직접 입력하고, 변동폭(bp/%)과 월간 통계·차트는 자동 계산됩니다.</p>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="entry">입력 / 로그</div>
+      <div class="tab" data-tab="chart">차트</div>
+      <div class="tab" data-tab="summary">월간 요약</div>
+      <div class="tab" data-tab="importexport">가져오기 / 내보내기</div>
+    </div>
+
+    <!-- ENTRY TAB -->
+    <div class="tabpage active" id="tab-entry">
+      <div class="panel">
+        <div class="panel-title"><span id="formTitle">새 항목 입력</span></div>
+        <div class="fields">
+          <div class="field">
+            <label>한국 기준일</label>
+            <input type="date" id="fKrDate">
+            <div class="dow" id="krDow"></div>
+          </div>
+          <div class="field">
+            <label>미국 마감일</label>
+            <input type="date" id="fUsDate">
+            <div class="dow" id="usDow"></div>
+          </div>
+          <div class="field"><label>US 2Y (%)</label><input id="f2y" placeholder="4.30"></div>
+          <div class="field"><label>US 10Y (%)</label><input id="f10y" placeholder="4.65"></div>
+          <div class="field"><label>US 30Y (%)</label><input id="f30y" placeholder="선택"></div>
+          <div class="field"><label>S&amp;P500</label><input id="fSp" placeholder="7500.00"></div>
+          <div class="field"><label>DXY</label><input id="fDxy" placeholder="101.00"></div>
+          <div class="field">
+            <label>주요 변동일 표시</label>
+            <select id="fFlag"><option value="0">-</option><option value="1">★ 표시</option></select>
+          </div>
+          <div class="field wide">
+            <label>코멘트 (변동 원인 등, 직접 작성)</label>
+            <textarea id="fCmt" rows="2" style="width:100%;"></textarea>
+          </div>
+        </div>
+        <div class="row-btns">
+          <button class="primary" id="saveBtn">저장</button>
+          <button class="ghost" id="clearBtn">비우기</button>
+          <span class="status" id="formStatus"></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>로그 (최신순)</span>
+          <div style="display:flex; gap:6px;">
+            <select id="filterMonth"><option value="all">전체</option></select>
+          </div>
+        </div>
+        <div id="logContainer"></div>
+      </div>
+    </div>
+
+    <!-- CHART TAB -->
+    <div class="tabpage" id="tab-chart">
+      <div class="panel">
+        <div class="panel-title"><span>추이 차트</span></div>
+        <div class="chart-controls">
+          <select id="chartMetric">
+            <option value="ust2y">US 2Y</option>
+            <option value="ust10y" selected>US 10Y</option>
+            <option value="ust30y">US 30Y</option>
+            <option value="sp500">S&amp;P500</option>
+            <option value="dxy">DXY</option>
+          </select>
+          <select id="chartRange">
+            <option value="all">전체 기간</option>
+            <option value="3m">최근 3개월</option>
+            <option value="1m" selected>최근 1개월</option>
+          </select>
+        </div>
+        <div id="chartContainer"></div>
+      </div>
+    </div>
+
+    <!-- SUMMARY TAB -->
+    <div class="tabpage" id="tab-summary">
+      <div class="panel">
+        <div class="panel-title">
+          <span>월간 요약</span>
+          <select id="summaryMonth"></select>
+        </div>
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="panel-title" style="margin-top:4px;"><span>이번 달 변동폭 상위 (절대값 기준)</span></div>
+        <ul class="mover-list" id="moverList"></ul>
+
+        <div class="panel-title" style="margin-top:16px;"><span>주간 변동 (주 마지막 거래일 기준)</span></div>
+        <div id="weeklyTable"></div>
+
+        <div class="row-btns"><button class="small" id="copySummaryBtn">요약 텍스트 복사</button><span class="status" id="summaryStatus"></span></div>
+      </div>
+    </div>
+
+    <!-- IMPORT/EXPORT TAB -->
+    <div class="tabpage" id="tab-importexport">
+      <div class="panel">
+        <div class="panel-title"><span>엑셀에서 가져오기</span></div>
+        <p class="sub" style="margin-bottom:8px;">기존 엑셀에서 범위(한국기준일 ~ 뉴스 열)를 선택해 복사한 뒤 아래에 붙여넣으세요. 열 순서: 한국기준일, 요일, 미국마감일, 요일, US2Y, Δ2Y, US10Y, Δ10Y, S&amp;P500, %ΔSP, DXY, %ΔDXY, 뉴스</p>
+        <textarea id="importBox" placeholder="엑셀에서 복사한 내용을 여기에 붙여넣기 (Ctrl+V)"></textarea>
+        <div class="row-btns">
+          <button class="primary" id="importBtn">가져오기 실행</button>
+          <span class="status" id="importStatus"></span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>내보내기</span></div>
+        <div class="row-btns" style="margin-top:0;">
+          <button class="small" id="copyTsvBtn">엑셀용 전체 복사</button>
+          <button class="small" id="downloadCsvBtn">CSV 다운로드</button>
+          <button class="small ghost" id="clearAllBtn">전체 삭제</button>
+        </div>
+        <div class="status" id="exportStatus" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const DOW = ['일','월','화','수','목','금','토'];
+  const el = id => document.getElementById(id);
+  const todayLabel = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  el('todayLabel').textContent = todayLabel;
+
+  let log = [];
+  let editingId = null;
+
+  // ---------- storage ----------
+  function loadLog() {
+    try {
+      const raw = localStorage.getItem('market-log-v1');
+      if (raw) log = JSON.parse(raw);
+    } catch (e) { log = []; }
+  }
+  function saveLog() {
+    try { localStorage.setItem('market-log-v1', JSON.stringify(log)); }
+    catch (e) { el('formStatus').textContent = '저장 실패 (브라우저 저장소 오류)'; el('formStatus').className = 'status err'; }
+  }
+  function nextId() { return log.reduce((m, r) => Math.max(m, r.id || 0), 0) + 1; }
+  function sortedLog() {
+    return [...log].sort((a, b) => (a.usDate || '').localeCompare(b.usDate || ''));
+  }
+
+  // ---------- helpers ----------
+  function dowOf(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr + 'T00:00:00');
+    if (isNaN(d)) return '';
+    return DOW[d.getDay()] + '요일';
+  }
+  function toNum(v) { return (v === '' || v === undefined || v === null) ? null : Number(v); }
+  function fmt(v, digits) { return (v === null || v === undefined || v === '' || isNaN(v)) ? '-' : Number(v).toFixed(digits); }
+  function fmtSigned(v, digits) {
+    if (v === null || v === undefined || isNaN(v)) return '-';
+    return (v > 0 ? '+' : '') + v.toFixed(digits);
+  }
+  function cls(v) { return (v === null || v === undefined || isNaN(v)) ? '' : v > 0 ? 'up-val' : v < 0 ? 'down-val' : ''; }
+  function monthKey(dateStr) { return dateStr ? dateStr.slice(0, 7) : ''; }
+
+  // ---------- form ----------
+  ['fKrDate','fUsDate'].forEach(id => {
+    el(id).addEventListener('input', () => {
+      el(id === 'fKrDate' ? 'krDow' : 'usDow').textContent = dowOf(el(id).value);
+    });
+  });
+
+  function clearForm() {
+    editingId = null;
+    el('formTitle').textContent = '새 항목 입력';
+    el('saveBtn').textContent = '저장';
+    ['fKrDate','fUsDate','f2y','f10y','f30y','fSp','fDxy','fCmt'].forEach(id => el(id).value = '');
+    el('fFlag').value = '0';
+    el('krDow').textContent = ''; el('usDow').textContent = '';
+    el('formStatus').textContent = '';
+  }
+  el('clearBtn').addEventListener('click', clearForm);
+
+  el('saveBtn').addEventListener('click', () => {
+    const usDate = el('fUsDate').value;
+    if (!usDate) {
+      el('formStatus').textContent = '미국 마감일은 필수입니다 (정렬 기준).';
+      el('formStatus').className = 'status err';
+      return;
+    }
+    const row = {
+      id: editingId || nextId(),
+      krDate: el('fKrDate').value,
+      usDate,
+      ust2y: toNum(el('f2y').value),
+      ust10y: toNum(el('f10y').value),
+      ust30y: toNum(el('f30y').value),
+      sp500: toNum(el('fSp').value),
+      dxy: toNum(el('fDxy').value),
+      cmt: el('fCmt').value,
+      flag: el('fFlag').value === '1'
+    };
+    if (editingId) {
+      const idx = log.findIndex(r => r.id === editingId);
+      if (idx >= 0) log[idx] = row;
+    } else {
+      log.push(row);
+    }
+    saveLog();
+    clearForm();
+    el('formStatus').textContent = '저장됨';
+    el('formStatus').className = 'status ok';
+    setTimeout(() => { el('formStatus').textContent = ''; }, 1500);
+    renderAll();
+  });
+
+  function editRow(id) {
+    const row = log.find(r => r.id === id);
+    if (!row) return;
+    editingId = id;
+    el('formTitle').textContent = '항목 수정 중 (ID ' + id + ')';
+    el('saveBtn').textContent = '수정 저장';
+    el('fKrDate').value = row.krDate || '';
+    el('fUsDate').value = row.usDate || '';
+    el('f2y').value = row.ust2y ?? '';
+    el('f10y').value = row.ust10y ?? '';
+    el('f30y').value = row.ust30y ?? '';
+    el('fSp').value = row.sp500 ?? '';
+    el('fDxy').value = row.dxy ?? '';
+    el('fCmt').value = row.cmt || '';
+    el('fFlag').value = row.flag ? '1' : '0';
+    el('krDow').textContent = dowOf(row.krDate);
+    el('usDow').textContent = dowOf(row.usDate);
+    document.querySelector('.tab[data-tab="entry"]').click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function deleteRow(id) {
+    log = log.filter(r => r.id !== id);
+    saveLog();
+    renderAll();
+  }
+  function toggleFlag(id) {
+    const row = log.find(r => r.id === id);
+    if (row) { row.flag = !row.flag; saveLog(); renderAll(); }
+  }
+
+  // ---------- delta computation over full chronological series ----------
+  function withDeltas() {
+    const s = sortedLog();
+    return s.map((r, i) => {
+      const prev = i > 0 ? s[i - 1] : null;
+      const bp = (a, b) => (a === null || b === null || a === undefined || b === undefined) ? null : Math.round((a - b) * 100 * 10) / 10;
+      const pct = (a, b) => (a === null || b === null || a === undefined || b === undefined || b === 0) ? null : Math.round(((a - b) / b) * 10000) / 100;
+      return {
+        ...r,
+        d2y: prev ? bp(r.ust2y, prev.ust2y) : null,
+        d10y: prev ? bp(r.ust10y, prev.ust10y) : null,
+        d30y: prev ? bp(r.ust30y, prev.ust30y) : null,
+        dsp: prev ? pct(r.sp500, prev.sp500) : null,
+        ddxy: prev ? pct(r.dxy, prev.dxy) : null
+      };
+    });
+  }
+
+  // ---------- render log table ----------
+  function populateMonthFilter(rows) {
+    const months = [...new Set(rows.map(r => monthKey(r.usDate)).filter(Boolean))].sort();
+    const monthsDesc = [...months].reverse(); // newest first, for dropdown display only
+    const sel = el('filterMonth');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="all">전체</option>' + monthsDesc.map(m => `<option value="${m}">${m}</option>`).join('');
+    if (months.includes(cur)) sel.value = cur;
+
+    const sSel = el('summaryMonth');
+    const curS = sSel.value;
+    sSel.innerHTML = monthsDesc.map(m => `<option value="${m}">${m}</option>`).join('');
+    if (months.includes(curS)) sSel.value = curS; else if (months.length) sSel.value = months[months.length - 1]; // default to latest month
+  }
+
+  function renderLog() {
+    const rows = withDeltas();
+    el('countLabel').textContent = rows.length + '건';
+    populateMonthFilter(rows);
+    const filter = el('filterMonth').value;
+    const filteredAsc = filter === 'all' ? rows : rows.filter(r => monthKey(r.usDate) === filter);
+    const filtered = [...filteredAsc].reverse(); // display newest-first; deltas were already computed on the ascending series
+
+    const container = el('logContainer');
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="empty-log">저장된 항목이 없습니다. 위 폼에서 입력해보세요.</div>';
+      return;
+    }
+    let html = '<div class="table-wrap"><table><thead><tr>' +
+      '<th class="date-col">한국기준일</th><th class="date-col">미국마감일</th>' +
+      '<th>2Y</th><th>Δ</th><th>10Y</th><th>Δ</th><th>30Y</th><th>Δ</th>' +
+      '<th>S&amp;P500</th><th>%Δ</th><th>DXY</th><th>%Δ</th><th class="cmt-col">코멘트</th><th></th>' +
+      '</tr></thead><tbody>';
+    let lastMonth = null;
+    filtered.forEach(r => {
+      const mk = monthKey(r.usDate);
+      if (mk !== lastMonth) {
+        html += `<tr class="month-div"><td colspan="14">${mk}</td></tr>`;
+        lastMonth = mk;
+      }
+      html += `<tr class="${r.flag ? 'flagged' : ''}">
+        <td class="date-col">${r.krDate || '-'}</td>
+        <td class="date-col">${r.usDate}</td>
+        <td>${fmt(r.ust2y, 2)}</td><td class="${cls(r.d2y)}">${fmtSigned(r.d2y, 1)}</td>
+        <td>${fmt(r.ust10y, 2)}</td><td class="${cls(r.d10y)}">${fmtSigned(r.d10y, 1)}</td>
+        <td>${fmt(r.ust30y, 2)}</td><td class="${cls(r.d30y)}">${fmtSigned(r.d30y, 1)}</td>
+        <td>${fmt(r.sp500, 2)}</td><td class="${cls(r.dsp)}">${fmtSigned(r.dsp, 2)}</td>
+        <td>${fmt(r.dxy, 2)}</td><td class="${cls(r.ddxy)}">${fmtSigned(r.ddxy, 2)}</td>
+        <td class="cmt-col">${(r.cmt || '').replace(/</g,'&lt;')}</td>
+        <td>
+          <button class="flag-btn ${r.flag ? 'on' : ''}" data-flag="${r.id}" title="주요 변동일 표시">★</button>
+          <button class="edit-btn" data-edit="${r.id}" title="수정">✎</button>
+          <button class="del-btn" data-del="${r.id}" title="삭제">✕</button>
+        </td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+    container.innerHTML = html;
+    container.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => editRow(Number(b.dataset.edit))));
+    container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { if (confirm('이 항목을 삭제할까요?')) deleteRow(Number(b.dataset.del)); }));
+    container.querySelectorAll('[data-flag]').forEach(b => b.addEventListener('click', () => toggleFlag(Number(b.dataset.flag))));
+  }
+  el('filterMonth').addEventListener('change', renderLog);
+
+  // ---------- chart ----------
+  const METRIC_LABEL = { ust2y: 'US 2Y (%)', ust10y: 'US 10Y (%)', ust30y: 'US 30Y (%)', sp500: 'S&P500', dxy: 'DXY' };
+  function renderChart() {
+    const metric = el('chartMetric').value;
+    const range = el('chartRange').value;
+    let rows = sortedLog().filter(r => r[metric] !== null && r[metric] !== undefined);
+    if (range !== 'all' && rows.length) {
+      const months = range === '3m' ? 3 : 1;
+      const lastDate = new Date(rows[rows.length - 1].usDate + 'T00:00:00');
+      const cutoff = new Date(lastDate); cutoff.setMonth(cutoff.getMonth() - months);
+      rows = rows.filter(r => new Date(r.usDate + 'T00:00:00') >= cutoff);
+    }
+    const container = el('chartContainer');
+    if (rows.length < 2) {
+      container.innerHTML = '<div class="empty-log">차트를 그리기에 데이터가 부족합니다 (2건 이상 필요).</div>';
+      return;
+    }
+    const vals = rows.map(r => r[metric]);
+    const w = 900, h = 220, padL = 44, padR = 12, padT = 12, padB = 22;
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = (max - min) || 1;
+    const x = i => padL + (i / (rows.length - 1)) * (w - padL - padR);
+    const y = v => padT + (1 - (v - min) / span) * (h - padT - padB);
+    let path = rows.map((r, i) => (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(r[metric]).toFixed(1)).join(' ');
+    const gridLines = 4;
+    let grid = '';
+    for (let g = 0; g <= gridLines; g++) {
+      const gy = padT + (g / gridLines) * (h - padT - padB);
+      const gv = max - (g / gridLines) * span;
+      grid += `<line class="chart-grid" x1="${padL}" y1="${gy}" x2="${w-padR}" y2="${gy}" />
+                <text class="chart-axis-text" x="4" y="${gy+3}">${gv.toFixed(2)}</text>`;
+    }
+    const labelStep = Math.max(1, Math.ceil(rows.length / 6));
+    let xlabels = '';
+    rows.forEach((r, i) => {
+      if (i % labelStep === 0 || i === rows.length - 1) {
+        xlabels += `<text class="chart-axis-text" x="${x(i)}" y="${h-4}" text-anchor="middle">${r.usDate.slice(5)}</text>`;
+      }
+    });
+    const lastPt = `<circle class="chart-dot" cx="${x(rows.length-1)}" cy="${y(vals[vals.length-1])}" r="2.5" />`;
+    container.innerHTML = `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      ${grid}${xlabels}<path class="chart-line" d="${path}" />${lastPt}
+    </svg>
+    <div class="status" style="margin-top:6px;">${METRIC_LABEL[metric]} · ${rows[0].usDate} ~ ${rows[rows.length-1].usDate} · 최근값 ${fmt(vals[vals.length-1], 2)}</div>`;
+  }
+  el('chartMetric').addEventListener('change', renderChart);
+  el('chartRange').addEventListener('change', renderChart);
+
+  // ---------- weekly (Friday-to-Friday) grouping ----------
+  function mondayOf(dateStr) {
+    const d = new Date(dateStr + 'T00:00:00');
+    const day = d.getDay(); // 0 Sun .. 6 Sat
+    const diff = (day === 0 ? -6 : 1 - day);
+    d.setDate(d.getDate() + diff);
+    return d.toISOString().slice(0, 10);
+  }
+  function weeklyCloses() {
+    const rows = withDeltas(); // chronological ascending
+    const byWeek = new Map();
+    rows.forEach(r => {
+      const wk = mondayOf(r.usDate);
+      byWeek.set(wk, r); // last one wins as we walk forward chronologically -> week's last trading day
+    });
+    const weekKeys = [...byWeek.keys()].sort();
+    return weekKeys.map((wk, i) => {
+      const cur = byWeek.get(wk);
+      const prev = i > 0 ? byWeek.get(weekKeys[i - 1]) : null;
+      const bp = (a, b) => (a == null || b == null) ? null : Math.round((a - b) * 100 * 10) / 10;
+      const pct = (a, b) => (a == null || b == null || b === 0) ? null : Math.round(((a - b) / b) * 10000) / 100;
+      return {
+        weekStart: wk,
+        weekEndDate: cur.usDate,
+        ust2y: cur.ust2y, ust10y: cur.ust10y, sp500: cur.sp500, dxy: cur.dxy,
+        w2y: prev ? bp(cur.ust2y, prev.ust2y) : null,
+        w10y: prev ? bp(cur.ust10y, prev.ust10y) : null,
+        wsp: prev ? pct(cur.sp500, prev.sp500) : null,
+        wdxy: prev ? pct(cur.dxy, prev.dxy) : null
+      };
+    });
+  }
+  function renderWeekly(month) {
+    const weeks = weeklyCloses().filter(w => monthKey(w.weekEndDate) === month);
+    const container = el('weeklyTable');
+    if (weeks.length === 0) {
+      container.innerHTML = '<div class="empty-log">해당 월에 마감된 주가 없습니다.</div>';
+      return;
+    }
+    let html = '<div class="table-wrap"><table><thead><tr>' +
+      '<th class="date-col">주 마감일</th><th>2Y</th><th>Δ(bp)</th><th>10Y</th><th>Δ(bp)</th><th>S&amp;P500</th><th>%Δ</th><th>DXY</th><th>%Δ</th>' +
+      '</tr></thead><tbody>';
+    weeks.forEach(w => {
+      html += `<tr>
+        <td class="date-col">${w.weekEndDate}</td>
+        <td>${fmt(w.ust2y, 2)}</td><td class="${cls(w.w2y)}">${fmtSigned(w.w2y, 1)}</td>
+        <td>${fmt(w.ust10y, 2)}</td><td class="${cls(w.w10y)}">${fmtSigned(w.w10y, 1)}</td>
+        <td>${fmt(w.sp500, 2)}</td><td class="${cls(w.wsp)}">${fmtSigned(w.wsp, 2)}</td>
+        <td>${fmt(w.dxy, 2)}</td><td class="${cls(w.wdxy)}">${fmtSigned(w.wdxy, 2)}</td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+    container.innerHTML = html;
+  }
+
+  // ---------- monthly summary ----------
+  function renderSummary() {
+    const month = el('summaryMonth').value;
+    const all = withDeltas();
+    if (!month) { el('statGrid').innerHTML = '<div class="empty-log">데이터가 없습니다.</div>'; el('moverList').innerHTML=''; el('weeklyTable').innerHTML=''; return; }
+    const monthRows = all.filter(r => monthKey(r.usDate) === month);
+    const yearPrefix = month.slice(0, 4);
+    const yearRows = all.filter(r => r.usDate.slice(0, 4) === yearPrefix && r.usDate <= monthRows[monthRows.length - 1].usDate);
+    if (monthRows.length === 0) { el('statGrid').innerHTML = '<div class="empty-log">해당 월 데이터가 없습니다.</div>'; el('moverList').innerHTML=''; el('weeklyTable').innerHTML=''; return; }
+    renderWeekly(month);
+
+    const metrics = [
+      { key: 'ust2y', label: 'US 2Y', digits: 2, unit: '%', deltaUnit: 'bp', deltaKey: 'd2y' },
+      { key: 'ust10y', label: 'US 10Y', digits: 2, unit: '%', deltaUnit: 'bp', deltaKey: 'd10y' },
+      { key: 'sp500', label: 'S&P500', digits: 2, unit: '', deltaUnit: '%', deltaKey: 'dsp' },
+      { key: 'dxy', label: 'DXY', digits: 2, unit: '', deltaUnit: '%', deltaKey: 'ddxy' }
+    ];
+
+    let statHtml = '';
+    metrics.forEach(m => {
+      const mVals = monthRows.filter(r => r[m.key] !== null);
+      if (mVals.length === 0) { statHtml += `<div class="stat-card"><div class="label">${m.label}</div><div class="val">-</div></div>`; return; }
+      const first = mVals[0][m.key], last = mVals[mVals.length - 1][m.key];
+      const yVals = yearRows.filter(r => r[m.key] !== null);
+      const yearStart = yVals.length ? yVals[0][m.key] : first;
+      let mtd, ytd;
+      if (m.deltaUnit === 'bp') {
+        mtd = Math.round((last - first) * 100 * 10) / 10;
+        ytd = Math.round((last - yearStart) * 100 * 10) / 10;
+      } else {
+        mtd = Math.round(((last - first) / first) * 10000) / 100;
+        ytd = Math.round(((last - yearStart) / yearStart) * 10000) / 100;
+      }
+      statHtml += `<div class="stat-card">
+        <div class="label">${m.label}</div>
+        <div class="val">${last.toFixed(m.digits)}${m.unit}</div>
+        <div class="sub2 ${cls(mtd)}">MTD ${fmtSigned(mtd, 1)}${m.deltaUnit === 'bp' ? 'bp' : '%'}</div>
+        <div class="sub2 ${cls(ytd)}">YTD ${fmtSigned(ytd, 1)}${m.deltaUnit === 'bp' ? 'bp' : '%'}</div>
+      </div>`;
+    });
+    // extra stat card: day count
+    statHtml += `<div class="stat-card"><div class="label">기록일수</div><div class="val">${monthRows.length}일</div></div>`;
+    el('statGrid').innerHTML = statHtml;
+
+    // biggest movers this month, ranked by max abs bp/pct move across tracked metrics
+    const scored = monthRows.map(r => {
+      const parts = [
+        ['2Y', r.d2y, 'bp'], ['10Y', r.d10y, 'bp'], ['30Y', r.d30y, 'bp'],
+        ['S&P', r.dsp, '%'], ['DXY', r.ddxy, '%']
+      ].filter(p => p[1] !== null && p[1] !== undefined);
+      if (parts.length === 0) return null;
+      const biggest = parts.reduce((a, b) => Math.abs(b[1]) > Math.abs(a[1]) ? b : a);
+      return { date: r.usDate, label: biggest[0], delta: biggest[1], unit: biggest[2], cmt: r.cmt, flag: r.flag };
+    }).filter(Boolean);
+    scored.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    const top = scored.slice(0, 5);
+    el('moverList').innerHTML = top.length === 0
+      ? '<div class="empty-log">변동폭을 계산할 데이터가 부족합니다.</div>'
+      : top.map(t => `<li>
+          <span class="mover-date">${t.date.slice(5)}${t.flag ? ' ★' : ''}</span>
+          <span class="mover-delta ${cls(t.delta)}">${t.label} ${fmtSigned(t.delta, 1)}${t.unit}</span>
+          <span class="mover-cmt">${(t.cmt || '(코멘트 없음)').replace(/</g,'&lt;')}</span>
+        </li>`).join('');
+  }
+  el('summaryMonth').addEventListener('change', renderSummary);
+
+  el('copySummaryBtn').addEventListener('click', () => {
+    const month = el('summaryMonth').value;
+    const cards = [...document.querySelectorAll('#statGrid .stat-card')].map(c => c.textContent.replace(/\s+/g, ' ').trim());
+    const movers = [...document.querySelectorAll('#moverList li')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
+    const weeklyRows = [...document.querySelectorAll('#weeklyTable tbody tr')].map(tr => tr.textContent.replace(/\s+/g, ' ').trim());
+    const text = `[${month} 월간 요약]\n` + cards.join('\n') + '\n\n[변동폭 상위]\n' + movers.join('\n') + '\n\n[주간 변동]\n' + weeklyRows.join('\n');
+    navigator.clipboard.writeText(text).then(() => {
+      el('summaryStatus').textContent = '복사됨';
+      setTimeout(() => el('summaryStatus').textContent = '', 1500);
+    }).catch(() => { el('summaryStatus').textContent = '복사 실패'; el('summaryStatus').className='status err'; });
+  });
+
+  // ---------- import ----------
+  function parseNumCell(raw) {
+    if (raw === undefined) return null;
+    let s = String(raw).trim().replace('%', '').replace(',', '');
+    if (s === '' || s === '-') return null;
+    let v = Number(s);
+    if (isNaN(v)) return null;
+    if (Math.abs(v) < 1 && Math.abs(v) > 0) v = v * 100; // decimal fraction -> percent (rates)
+    return Math.round(v * 1000) / 1000;
+  }
+  function parseDateCell(raw) {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    let d = new Date(s);
+    if (isNaN(d)) {
+      const m = s.match(/(\d{2,4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+      if (m) {
+        let yr = m[1].length === 2 ? '20' + m[1] : m[1];
+        d = new Date(Number(yr), Number(m[2]) - 1, Number(m[3]));
+      }
+    }
+    if (isNaN(d)) return '';
+    return d.toISOString().slice(0, 10);
+  }
+
+  el('importBtn').addEventListener('click', () => {
+    const raw = el('importBox').value;
+    if (!raw.trim()) return;
+    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+    let added = 0, skipped = 0;
+    lines.forEach(line => {
+      const cells = line.split('\t').length > 1 ? line.split('\t') : line.split(',');
+      // expected: krDate, dow, usDate, dow, ust2y, d2y, ust10y, d10y, sp500, dsp, dxy, ddxy, cmt
+      const krDate = parseDateCell(cells[0]);
+      const usDate = parseDateCell(cells[2]);
+      if (!usDate) { skipped++; return; }
+      const row = {
+        id: nextId() + added,
+        krDate, usDate,
+        ust2y: parseNumCell(cells[4]),
+        ust10y: parseNumCell(cells[6]),
+        ust30y: null,
+        sp500: parseNumCell(cells[8]),
+        dxy: parseNumCell(cells[10]),
+        cmt: (cells[12] || '').trim(),
+        flag: false
+      };
+      // avoid exact duplicate usDate entries from re-import
+      if (log.some(r => r.usDate === row.usDate)) { skipped++; return; }
+      log.push(row);
+      added++;
+    });
+    saveLog();
+    renderAll();
+    el('importStatus').textContent = `${added}건 추가, ${skipped}건 건너뜀 (날짜 인식 실패 또는 중복)`;
+    el('importStatus').className = 'status ok';
+  });
+
+  // ---------- export ----------
+  function rowsToTSV() {
+    const rows = withDeltas();
+    const header = ['한국기준일','요일','미국마감일','요일','US2Y','Δ2Y(bp)','US10Y','Δ10Y(bp)','US30Y','Δ30Y(bp)','SP500','%ΔSP','DXY','%ΔDXY','코멘트'];
+    const lines = [header.join('\t')];
+    rows.forEach(r => {
+      lines.push([
+        r.krDate || '', dowOf(r.krDate), r.usDate, dowOf(r.usDate),
+        r.ust2y ?? '', r.d2y ?? '', r.ust10y ?? '', r.d10y ?? '', r.ust30y ?? '', r.d30y ?? '',
+        r.sp500 ?? '', r.dsp ?? '', r.dxy ?? '', r.ddxy ?? '',
+        (r.cmt || '').replace(/\t/g,' ').replace(/\n/g,' ')
+      ].join('\t'));
+    });
+    return lines.join('\n');
+  }
+  el('copyTsvBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText(rowsToTSV()).then(() => {
+      el('exportStatus').textContent = '복사됨 — 엑셀에 붙여넣으세요';
+      setTimeout(() => el('exportStatus').textContent = '', 2000);
+    }).catch(() => { el('exportStatus').textContent = '복사 실패'; });
+  });
+  el('downloadCsvBtn').addEventListener('click', () => {
+    const blob = new Blob([rowsToTSV().replace(/\t/g, ',')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'market-log.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+  el('clearAllBtn').addEventListener('click', () => {
+    if (confirm('전체 로그를 삭제할까요? 되돌릴 수 없습니다.')) {
+      log = []; saveLog(); renderAll();
+      el('exportStatus').textContent = '전체 삭제됨';
+    }
+  });
+
+  // ---------- tabs ----------
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tabpage').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      if (tab.dataset.tab === 'chart') renderChart();
+      if (tab.dataset.tab === 'summary') renderSummary();
+    });
+  });
+
+  function renderAll() {
+    renderLog();
+    if (document.getElementById('tab-chart').classList.contains('active')) renderChart();
+    if (document.getElementById('tab-summary').classList.contains('active')) renderSummary();
+  }
+
+  loadLog();
+  renderAll();
+})();
+</script>
+</body>
+</html>
