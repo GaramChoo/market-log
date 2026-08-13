@@ -50,6 +50,13 @@
   }
   input:focus, select:focus, textarea:focus { outline: 1px solid var(--amber); }
   textarea { font-family: var(--sans); resize: vertical; }
+  input[type="date"] { cursor: pointer; }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(75%) sepia(60%) saturate(500%) hue-rotate(0deg);
+    cursor: pointer;
+    opacity: 0.9;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 
   .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .field label {
@@ -294,6 +301,11 @@
   ['fKrDate','fUsDate'].forEach(id => {
     el(id).addEventListener('input', () => {
       el(id === 'fKrDate' ? 'krDow' : 'usDow').textContent = dowOf(el(id).value);
+    });
+    el(id).addEventListener('click', () => {
+      if (typeof el(id).showPicker === 'function') {
+        try { el(id).showPicker(); } catch (e) { /* unsupported in this context, icon click still works */ }
+      }
     });
   });
 
