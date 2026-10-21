@@ -245,8 +245,14 @@
       <div class="panel">
         <div class="panel-title"><span>내보내기</span></div>
         <div class="row-btns" style="margin-top:0;">
+          <select id="exportMonth" title="내보낼 월 (미국마감일 기준)"></select>
+          <button class="small primary" id="copyMonthBtn">선택 월 복사</button>
+          <button class="small" id="downloadMonthBtn">선택 월 CSV</button>
+          <span class="status" id="exportMonthInfo"></span>
+        </div>
+        <div class="row-btns">
           <button class="small" id="copyTsvBtn">엑셀용 전체 복사</button>
-          <button class="small" id="downloadCsvBtn">CSV 다운로드</button>
+          <button class="small" id="downloadCsvBtn">전체 CSV 다운로드</button>
           <button class="small ghost" id="clearAllBtn">전체 삭제</button>
         </div>
         <div class="status" id="exportStatus" style="margin-top:8px;"></div>
@@ -414,6 +420,12 @@
     const curS = sSel.value;
     sSel.innerHTML = monthsDesc.map(m => `<option value="${m}">${m}</option>`).join('');
     if (months.includes(curS)) sSel.value = curS; else if (months.length) sSel.value = months[months.length - 1]; // default to latest month
+
+    const eSel = el('exportMonth');
+    const curE = eSel.value;
+    eSel.innerHTML = monthsDesc.map(m => `<option value="${m}">${m}</option>`).join('');
+    if (months.includes(curE)) eSel.value = curE; else if (months.length) eSel.value = months[months.length - 1];
+    updateExportMonthInfo();
   }
 
   function renderLog() {
@@ -705,8 +717,11 @@
   });
 
   // ---------- export ----------
-  function rowsToTSV() {
-    const rows = withDeltas();
+  function rowsToTSV(month) {
+    // Deltas are computed on the full chronological series, so the first day of a month
+    // still shows its change vs. the previous month's last close.
+    let rows = withDeltas();
+    if (month) rows = rows.filter(r => monthKey(r.usDate) === month);
     const header = ['한국기준일','요일','미국마감일','요일','US2Y','Δ2Y(bp)','US10Y','Δ10Y(bp)','US30Y','Δ30Y(bp)','SP500','%ΔSP','DXY','%ΔDXY','코멘트'];
     const lines = [header.join('\t')];
     rows.forEach(r => {
@@ -730,6 +745,30 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'market-log.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+  function updateExportMonthInfo() {
+    const m = el('exportMonth').value;
+    if (!m) { el('exportMonthInfo').textContent = ''; return; }
+    const n = log.filter(r => monthKey(r.usDate) === m).length;
+    el('exportMonthInfo').textContent = `${m} · ${n}건`;
+  }
+  el('exportMonth').addEventListener('change', updateExportMonthInfo);
+  el('copyMonthBtn').addEventListener('click', () => {
+    const m = el('exportMonth').value;
+    if (!m) { el('exportStatus').textContent = '내보낼 월이 없습니다.'; return; }
+    navigator.clipboard.writeText(rowsToTSV(m)).then(() => {
+      el('exportStatus').textContent = `${m} 데이터 복사됨`;
+      setTimeout(() => el('exportStatus').textContent = '', 2000);
+    }).catch(() => { el('exportStatus').textContent = '복사 실패'; });
+  });
+  el('downloadMonthBtn').addEventListener('click', () => {
+    const m = el('exportMonth').value;
+    if (!m) return;
+    const blob = new Blob(['﻿' + rowsToTSV(m).replace(/\t/g, ',')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `market-log-${m}.csv`; a.click();
     URL.revokeObjectURL(url);
   });
   el('clearAllBtn').addEventListener('click', () => {
